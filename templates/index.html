@@ -1,0 +1,524 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maternal Health Monitoring</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+
+<div class="app-container">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+
+        <div class="brand">
+            <div class="brand-icon">
+                <i class="fa-solid fa-heart-pulse"></i>
+            </div>
+            <div>
+                <h2>Mind Makers</h2>
+                <span>Maternal Care System</span>
+            </div>
+        </div>
+
+        <div class="sidebar-section">
+            <p class="menu-heading">MAIN MENU</p>
+
+            <a href="#dashboard" class="nav-link active">
+                <i class="fa-solid fa-house"></i>
+                <span>Dashboard</span>
+            </a>
+
+            <a href="#assessment" class="nav-link">
+                <i class="fa-solid fa-stethoscope"></i>
+                <span>Risk Assessment</span>
+            </a>
+
+            <a href="#history" class="nav-link">
+    <i class="fa-solid fa-clock-rotate-left"></i>
+    <span>Assessment History</span>
+</a>
+
+            <a href="#assistant" class="nav-link">
+                <i class="fa-solid fa-robot"></i>
+                <span>AI Assistant</span>
+            </a>
+        </div>
+
+    </aside>
+
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content">
+
+        <!-- TOP HEADER -->
+        <header class="topbar">
+            <div>
+                <p class="welcome-text">Healthcare & Well-being</p>
+                <h1>Maternal Health Dashboard</h1>
+            </div>
+
+            <div class="topbar-right">
+                <div class="system-status">
+                    <span class="status-dot"></span>
+                    System Online
+                </div>
+
+                <div class="profile-icon">
+                    <i class="fa-solid fa-user-doctor"></i>
+                </div>
+            </div>
+        </header>
+
+
+        <!-- DASHBOARD -->
+        <section id="dashboard" class="dashboard-section">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Overview</h2>
+                    <p>Monitor maternal health risk assessments.</p>
+                </div>
+            </div>
+
+            <!-- STATISTICS -->
+            <div class="stats-grid">
+
+                <div class="stat-card">
+                    <div class="stat-icon green">
+                        <i class="fa-solid fa-clipboard-check"></i>
+                    </div>
+                    <div>
+                        <p>Total Assessments</p>
+                        <h2 id="totalAssessments">0</h2>
+                        <span>Current session</span>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon blue">
+                        <i class="fa-solid fa-heart"></i>
+                    </div>
+                    <div>
+                        <p>Low Risk</p>
+                        <h2 id="lowCount">0</h2>
+                        <span>Predicted cases</span>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon orange">
+                        <i class="fa-solid fa-triangle-exclamation"></i>
+                    </div>
+                    <div>
+                        <p>Mid Risk</p>
+                        <h2 id="midCount">0</h2>
+                        <span>Predicted cases</span>
+                    </div>
+                </div>
+
+                <div class="stat-card">
+                    <div class="stat-icon red">
+                        <i class="fa-solid fa-circle-exclamation"></i>
+                    </div>
+                    <div>
+                        <p>High Risk</p>
+                        <h2 id="highCount">0</h2>
+                        <span>Predicted cases</span>
+                    </div>
+                </div>
+
+            </div>
+
+
+            <!-- WELCOME CARD -->
+            <div class="welcome-card">
+
+                <div class="welcome-card-text">
+                    <span class="small-label">MATERNAL HEALTH MONITORING</span>
+
+                    <h2>Every Mother Deserves Better Care.</h2>
+
+                    <p>
+                        Monitor important maternal health indicators,
+                        assess potential risk levels and support
+                        timely medical attention.
+                    </p>
+
+                    <a href="#assessment" class="primary-btn">
+                        Start Risk Assessment
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </a>
+                </div>
+
+                <div class="welcome-card-icon">
+                    <i class="fa-solid fa-person-pregnant"></i>
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- RISK ASSESSMENT -->
+        <section id="assessment" class="assessment-section">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Maternal Risk Assessment</h2>
+                    <p>Enter the maternal health readings below.</p>
+                </div>
+
+                <span class="form-badge">
+                    <i class="fa-solid fa-shield-heart"></i>
+                    ML Powered
+                </span>
+            </div>
+
+
+            <div class="assessment-card">
+
+                <form id="predictionForm">
+
+                    <div class="form-intro">
+                        <div class="form-intro-icon">
+                            <i class="fa-solid fa-notes-medical"></i>
+                        </div>
+
+                        <div>
+                            <h3>Patient Health Information</h3>
+                            <p>
+                                Enter the available health measurements
+                                for risk assessment.
+                            </p>
+                        </div>
+                    </div>
+
+
+                    <div class="form-grid">
+
+                        <div class="form-group">
+                            <label for="age">
+                                <i class="fa-solid fa-user"></i>
+                                Mother's Age (years)
+                            </label>
+                            <input type="number" id="age" name="Age"
+                                   placeholder="Enter age" min="1" max="120"
+                                   step="any" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="systolic">
+                                <i class="fa-solid fa-heart-pulse"></i>
+                                Systolic BP (mmHg)
+                            </label>
+                            <input type="number" id="systolic" name="SystolicBP"
+                                   placeholder="Upper blood pressure" min="1"
+                                   max="300" step="any" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="diastolic">
+                                <i class="fa-solid fa-heart-pulse"></i>
+                                Diastolic BP (mmHg)
+                            </label>
+                            <input type="number" id="diastolic" name="DiastolicBP"
+                                   placeholder="Lower blood pressure" min="1"
+                                   max="200" step="any" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="bloodSugar">
+                                <i class="fa-solid fa-droplet"></i>
+                                Blood Sugar (BS)
+                            </label>
+                            <input type="number" id="bloodSugar" name="BS"
+                                   placeholder="Enter blood sugar" min="0.1"
+                                   max="100" step="any" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="bodyTemp">
+                                <i class="fa-solid fa-temperature-half"></i>
+                                Body Temperature
+                            </label>
+                            <input type="number" id="bodyTemp" name="BodyTemp"
+                                   placeholder="Enter temperature" min="1"
+                                   max="200" step="any" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="heartRate">
+                                <i class="fa-solid fa-heart"></i>
+                                Heart Rate (bpm)
+                            </label>
+                            <input type="number" id="heartRate" name="HeartRate"
+                                   placeholder="Enter heart rate" min="1"
+                                   max="300" step="any" required>
+                        </div>
+
+                    </div>
+
+
+                    <div class="form-note">
+                        <i class="fa-solid fa-circle-info"></i>
+                        <p>
+                            Enter measurements in the units expected
+                            by the model. Verify blood sugar and
+                            temperature units before assessment.
+                        </p>
+                    </div>
+
+
+                    <button type="submit" id="predictBtn" class="predict-btn">
+                        <i class="fa-solid fa-brain"></i>
+                        Predict Maternal Risk
+                    </button>
+
+                </form>
+
+
+                <!-- PREDICTION RESULT -->
+                <div id="resultSection" class="result-section" hidden>
+
+                    <div class="result-header">
+                        <i class="fa-solid fa-chart-line"></i>
+                        <h3>Assessment Result</h3>
+                    </div>
+
+                    <h2 id="riskResult">Risk Result</h2>
+                    <p id="resultMessage"></p>
+
+                    <div id="probabilityResults"></div>
+
+                    <!-- INDIVIDUAL VITAL READINGS -->
+                    <div class="vitals-review">
+
+                        <h3>
+                            <i class="fa-solid fa-heart-pulse"></i>
+                            Individual Vital Readings
+                        </h3>
+
+                        <p class="vitals-description">
+                            Review the measurements entered for this assessment.
+                        </p>
+
+                        <div id="vitalsList" class="vitals-grid"></div>
+
+                    </div>
+
+                    <button type="button" id="newAssessmentBtn">
+                        New Assessment
+                    </button>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+<!-- ASSESSMENT HISTORY -->
+<section id="history" class="assistant-section">
+
+    <div class="section-heading">
+        <div>
+            <h2>Assessment History</h2>
+            <p>Review previously completed maternal health assessments.</p>
+        </div>
+    </div>
+
+    <div class="assessment-card">
+
+        <h3>Recent Assessments</h3>
+
+        <div class="history-table-wrapper">
+            <table class="history-table">
+
+                <thead>
+                    <tr>
+                        <th>No.</th>
+                        <th>Date & Time</th>
+                        <th>Age</th>
+                        <th>Blood Pressure</th>
+                        <th>Predicted Risk</th>
+                    </tr>
+                </thead>
+
+                <tbody id="historyTableBody">
+                    <tr>
+                        <td colspan="5">No assessments yet.</td>
+                    </tr>
+                </tbody>
+
+            </table>
+        </div>
+
+    </div>
+
+</section>
+
+
+
+        <!-- MATERNAL HEALTH ASSISTANT -->
+        <section id="assistant" class="assistant-section">
+
+            <div class="section-heading">
+                <div>
+                    <h2>Maternal Health Assistant</h2>
+                    <p>
+                        AI-assisted explanations and referral support for health workers.
+                    </p>
+                </div>
+
+                <span class="form-badge">
+                    <i class="fa-solid fa-robot"></i>
+                    Smart Assistant
+                </span>
+            </div>
+
+
+            <div class="assistant-card">
+
+                <div class="assistant-icon">
+                    <i class="fa-solid fa-robot"></i>
+                </div>
+
+                <div class="assistant-content">
+                    <h3>Frontline Health Worker Support</h3>
+
+                    <p>
+                        Review the latest maternal risk assessment to receive
+                        an explanation and general monitoring guidance.
+                    </p>
+
+                    <span class="assistant-status">
+                        <i class="fa-solid fa-circle-check"></i>
+                        Assistant ready
+                    </span>
+                </div>
+
+            </div>
+
+
+            <div class="assistant-response" id="assistantResponse">
+
+                <div class="assistant-response-header">
+                    <i class="fa-solid fa-stethoscope"></i>
+                    <h3>Assessment Insights</h3>
+                </div>
+
+                <p id="assistantSummary">
+                    Complete a risk assessment to receive insights here.
+                </p>
+
+                <div class="assistant-details" id="assistantDetails">
+
+                    <h4>Recommended next steps</h4>
+
+                    <ul id="assistantActions">
+                        <li>Enter maternal health measurements.</li>
+                        <li>
+                            Review the prediction with a qualified healthcare professional.
+                        </li>
+                    </ul>
+
+                </div>
+            </div>
+
+        </section>
+
+
+<!-- MATERNAL DANGER SIGNS -->
+<section id="dangerSigns" class="assistant-section">
+
+    <div class="section-heading">
+        <div>
+            <h2>Maternal Danger Signs</h2>
+            <p>Select any warning signs reported by the pregnant woman.</p>
+        </div>
+    </div>
+
+    <div class="assessment-card">
+
+        <h3>Symptom Checklist</h3>
+        <p>Select all symptoms that are present.</p>
+
+        <div class="danger-checklist">
+
+            <label>
+                <input type="checkbox" class="danger-symptom"
+                       value="Vaginal bleeding">
+                Vaginal bleeding
+            </label>
+
+            <label>
+                <input type="checkbox" class="danger-symptom"
+                       value="Convulsions or fits">
+                Convulsions or fits
+            </label>
+
+            <label>
+                <input type="checkbox" class="danger-symptom"
+                       value="Severe headache with blurred vision">
+                Severe headache with blurred vision
+            </label>
+
+            <label>
+                <input type="checkbox" class="danger-symptom"
+                       value="High fever and severe weakness">
+                High fever and severe weakness
+            </label>
+
+            <label>
+                <input type="checkbox" class="danger-symptom"
+                       value="Severe abdominal pain">
+                Severe abdominal pain
+            </label>
+
+            <label>
+                <input type="checkbox" class="danger-symptom"
+                       value="Fast or difficult breathing">
+                Fast or difficult breathing
+            </label>
+
+            <label>
+                <input type="checkbox" class="danger-symptom"
+                       value="Reduced or absent fetal movement">
+                Reduced or absent fetal movement
+            </label>
+
+        </div>
+
+        <button type="button" id="checkDangerSignsBtn"
+                class="predict-btn">
+            Check Danger Signs
+        </button>
+
+        <div id="dangerSignsResult" hidden></div>
+
+    </div>
+
+</section>
+
+
+    </main>
+
+</div>
+
+
+<script src="{{ url_for('static', filename='js/script.js') }}"></script>
+
+</body>
+</html>
