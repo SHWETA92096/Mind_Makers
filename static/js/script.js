@@ -1,134 +1,236 @@
 
+// ==========================================
+// MIND MAKERS - MATERNAL HEALTH MONITORING
+// ==========================================
+
+
+// 1. GET HTML ELEMENTS
+
 const predictionForm = document.getElementById("predictionForm");
 const predictBtn = document.getElementById("predictBtn");
 const resultSection = document.getElementById("resultSection");
 
-// Load saved assessment history
+const riskResult = document.getElementById("riskResult");
+const resultMessage = document.getElementById("resultMessage");
+const probabilityResults = document.getElementById("probabilityResults");
+const vitalsList = document.getElementById("vitalsList");
+
+const assistantSummary = document.getElementById("assistantSummary");
+const assistantActions = document.getElementById("assistantActions");
+
+
+// 2. INITIAL PAGE STATE
+
+let latestPredictionData = null;
 let assessmentHistory = [];
 
+if (resultSection) {
+    resultSection.hidden = true;
+    resultSection.style.display = "none";
+}
+
+if (assistantSummary) {
+    assistantSummary.textContent =
+        "Complete a risk assessment to receive insights here.";
+}
+
+if (assistantActions) {
+    assistantActions.innerHTML = `
+        <li>Enter maternal health measurements.</li>
+        <li>Review the prediction with a qualified healthcare professional.</li>
+    `;
+}
+
+
+// 3. LOAD SAVED ASSESSMENT HISTORY
+
 try {
-    assessmentHistory = JSON.parse(
-        localStorage.getItem("assessmentHistory") || "[]"
-    );
+    const savedHistory = localStorage.getItem("assessmentHistory");
+
+    assessmentHistory = savedHistory
+        ? JSON.parse(savedHistory)
+        : [];
 
     if (!Array.isArray(assessmentHistory)) {
         assessmentHistory = [];
     }
+
 } catch (error) {
+    console.error("Could not load assessment history:", error);
     assessmentHistory = [];
 }
 
-// Restore dashboard counts from saved assessments
-let totalAssessments = assessmentHistory.length;
 
-let lowCount = assessmentHistory.filter(
-    item => item.risk.toLowerCase().includes("low")
-).length;
+// 4. FORMAT RISK LABEL
 
-let midCount = assessmentHistory.filter(
-    item => item.risk.toLowerCase().includes("mid")
-).length;
+function formatRisk(value) {
+    return String(value)
+        .replace(/\b\w/g, letter => letter.toUpperCase());
+}
 
-let highCount = assessmentHistory.filter(
-    item => item.risk.toLowerCase().includes("high")
-).length;
 
-let latestPredictionData = null;
+// 5. CONVERT PROBABILITY TO PERCENTAGE
 
-// Handle prediction form
-predictionForm.addEventListener("submit", async function (event) {
-    event.preventDefault();
+function getPercentage(value) {
+    let percentage = Number(value);
 
-    const inputData = {
-        Age: Number(document.getElementById("age").value),
-        SystolicBP: Number(document.getElementById("systolic").value),
-        DiastolicBP: Number(document.getElementById("diastolic").value),
-        BS: Number(document.getElementById("bloodSugar").value),
-        BodyTemp: Number(document.getElementById("bodyTemp").value),
-        HeartRate: Number(document.getElementById("heartRate").value)
-    };
+    if (!Number.isFinite(percentage)) {
+        return 0;
+    }
 
-    predictBtn.disabled = true;
-    predictBtn.textContent = "Analyzing...";
+    if (percentage > 0 && percentage <= 1) {
+        percentage *= 100;
+    }
 
-    try {
-        const response = await fetch("/api/predict", {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify(inputData)
-        });
+    return Math.max(0, Math.min(100, percentage));
+}
 
-        const data = await response.json();
 
-        if (!response.ok || !data.success) {
-            throw new Error(data.message || "Prediction failed");
+// 6. GET RISK CATEGORY
+
+function getRiskCategory(label) {
+    const risk = String(label).toLowerCase();
+
+    if (risk.includes("high")) return "high";
+    if (risk.includes("mid")) return "mid";
+
+    return "low";
+}
+
+
+// 7. HANDLE PREDICTION FORM
+
+if (predictionForm) {
+
+    predictionForm.addEventListener("submit", async function (event) {
+
+        event.preventDefault();
+
+        if (!predictionForm.checkValidity()) {
+            predictionForm.reportValidity();
+            return;
         }
 
-        showResult(data, inputData);
+        // Collect the six input values.
 
-    } catch (error) {
-        alert("Error: " + error.message);
-        console.error(error);
+        const inputData = {
+            Age: Number(document.getElementById("age").value),
+            SystolicBP: Number(document.getElementById("systolic").value),
+            DiastolicBP: Number(document.getElementById("diastolic").value),
+            BS: Number(document.getElementById("bloodSugar").value),
+            BodyTemp: Number(document.getElementById("bodyTemp").value),
+            HeartRate: Number(document.getElementById("heartRate").value)
+        };
 
-    } finally {
-        predictBtn.disabled = false;
+
+        // AGE VALIDATION: 10 TO 70, WHOLE NUMBERS ONLY
+
+        if (
+            !Number.isInteger(inputData.Age) ||
+            inputData.Age < 10 ||
+            inputData.Age > 70
+        ) {
+            alert("Please enter a valid age between 10 and 70 years.");
+            document.getElementById("age").focus();
+            return;
+        }
+
+
+        // Validate all numeric values.
+
+        if (Object.values(inputData).some(value => !Number.isFinite(value))) {
+            alert("Please enter valid numbers in all six fields.");
+            return;
+        }
+
+
+        // Show loading state.
+
+        predictBtn.disabled = true;
+
         predictBtn.innerHTML =
-            '<i class="fa-solid fa-brain"></i> Predict Maternal Risk';
-    }
-});
+            '<i class="fa-solid fa-spinner fa-spin"></i> Analyzing...';
 
 
-// Display prediction result
+        try {
+
+            // Send data to Flask backend.
+
+            const response = await fetch("/api/predict", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json"
+                },
+                body: JSON.stringify(inputData)
+            });
+
+            const data = await response.json();
+
+            if (!response.ok || !data.success) {
+                throw new Error(data.message || "Prediction failed.");
+            }
+
+            if (!data.predicted_risk) {
+                throw new Error("The server did not return a risk prediction.");
+            }
+
+            showResult(data, inputData);
+
+        } catch (error) {
+
+            console.error("Prediction error:", error);
+
+            alert(
+                "Unable to generate prediction.\n\n" +
+                error.message +
+                "\n\nPlease check that the Flask application is running."
+            );
+
+        } finally {
+
+            predictBtn.disabled = false;
+
+            predictBtn.innerHTML =
+                '<i class="fa-solid fa-brain"></i> Predict Maternal Risk';
+        }
+    });
+}
+
+
+// 8. DISPLAY PREDICTION RESULT
+
 function showResult(data, inputData) {
 
     const risk = String(data.predicted_risk).toLowerCase();
 
-    const riskResult = document.getElementById("riskResult");
-    const resultMessage = document.getElementById("resultMessage");
-    const probabilityResults = document.getElementById("probabilityResults");
+    latestPredictionData = {
+        risk: risk,
+        probabilities: data.model_probabilities || {},
+        inputs: inputData
+    };
 
     riskResult.textContent = formatRisk(risk);
 
-    if (risk.includes("high")) {
-        riskResult.className = "risk-result high";
-        highCount++;
-    } else if (risk.includes("mid")) {
-        riskResult.className = "risk-result mid";
-        midCount++;
-    } else {
-        riskResult.className = "risk-result low";
-        lowCount++;
-    }
+    const category = getRiskCategory(risk);
 
-    totalAssessments++;
-
-    document.getElementById("totalAssessments").textContent = totalAssessments;
-    document.getElementById("lowCount").textContent = lowCount;
-    document.getElementById("midCount").textContent = midCount;
-    document.getElementById("highCount").textContent = highCount;
+    riskResult.className = "risk-result " + category;
 
     resultMessage.textContent = data.message ||
-        "The model has generated a risk prediction.";
+        "The machine learning model has generated a prediction.";
 
-    latestPredictionData = {
-    risk: risk,
-    probabilities: data.model_probabilities,
-    inputs: inputData
-};
+    showProbabilities(
+        data.model_probabilities,
+        probabilityResults
+    );
 
-addAssessmentToHistory(inputData, risk);
-
-    showProbabilities(data.model_probabilities, probabilityResults);
-
-    // Display individual health readings
     displayVitalReadings(inputData);
 
-    // Update assistant with model result and BP screening flag
     updateAssistant(risk, inputData);
 
+    addAssessmentToHistory(inputData, risk);
+
     resultSection.hidden = false;
+    resultSection.style.display = "";
 
     resultSection.scrollIntoView({
         behavior: "smooth",
@@ -137,10 +239,11 @@ addAssessmentToHistory(inputData, risk);
 }
 
 
-// Display individual vital readings
+// 9. DISPLAY INDIVIDUAL VITAL READINGS
+
 function displayVitalReadings(inputData) {
 
-    const vitalsList = document.getElementById("vitalsList");
+    vitalsList.innerHTML = "";
 
     const systolicWarning = Number(inputData.SystolicBP) >= 140;
     const diastolicWarning = Number(inputData.DiastolicBP) >= 90;
@@ -184,8 +287,6 @@ function displayVitalReadings(inputData) {
         }
     ];
 
-    vitalsList.innerHTML = "";
-
     readings.forEach(function (reading) {
 
         const card = document.createElement("div");
@@ -203,12 +304,14 @@ function displayVitalReadings(inputData) {
         if (reading.warning) {
             status.className = "vital-status warning";
             status.textContent = "BP threshold flag";
+
         } else if (
             reading.name === "Systolic BP" ||
             reading.name === "Diastolic BP"
         ) {
             status.className = "vital-status";
             status.textContent = "No flag from this reading";
+
         } else {
             status.className = "vital-status";
             status.textContent = "Recorded – review";
@@ -220,6 +323,9 @@ function displayVitalReadings(inputData) {
 
         vitalsList.appendChild(card);
     });
+
+
+    // Blood pressure screening information.
 
     const warningMessage = document.createElement("p");
     warningMessage.className = "bp-warning-message";
@@ -239,59 +345,63 @@ function displayVitalReadings(inputData) {
 }
 
 
-// Display probability bars
+// 10. DISPLAY PREDICTION PROBABILITIES
+
 function showProbabilities(probabilities, container) {
 
     container.innerHTML = "<h4>Prediction Probabilities</h4>";
 
-    if (!probabilities || Object.keys(probabilities).length === 0) {
+    if (
+        !probabilities ||
+        typeof probabilities !== "object" ||
+        Object.keys(probabilities).length === 0
+    ) {
         container.innerHTML +=
             "<p>Probability information is unavailable.</p>";
+
         return;
     }
 
     for (const [label, value] of Object.entries(probabilities)) {
 
-        let percentage = Number(value);
-
-        if (percentage <= 1) {
-            percentage = percentage * 100;
-        }
-
-        percentage = Math.max(0, Math.min(100, percentage));
-
-        let category = label.toLowerCase().includes("high")
-            ? "high"
-            : label.toLowerCase().includes("mid")
-                ? "mid"
-                : "low";
+        const percentage = getPercentage(value);
+        const category = getRiskCategory(label);
 
         const row = document.createElement("div");
         row.className = "probability-row";
 
-        row.innerHTML = `
-            <div class="probability-label">
-                <span>${formatRisk(label)}</span>
-                <strong>${percentage.toFixed(1)}%</strong>
-            </div>
+        const labelDiv = document.createElement("div");
+        labelDiv.className = "probability-label";
 
-            <div class="progress-track">
-                <div class="progress-fill ${category}"
-                     style="width: ${percentage}%">
-                </div>
-            </div>
-        `;
+        const name = document.createElement("span");
+        name.textContent = formatRisk(label);
+
+        const percentageText = document.createElement("strong");
+        percentageText.textContent = percentage.toFixed(1) + "%";
+
+        labelDiv.appendChild(name);
+        labelDiv.appendChild(percentageText);
+
+        const track = document.createElement("div");
+        track.className = "progress-track";
+
+        const fill = document.createElement("div");
+        fill.className = "progress-fill " + category;
+        fill.style.width = percentage + "%";
+
+        track.appendChild(fill);
+
+        row.appendChild(labelDiv);
+        row.appendChild(track);
 
         container.appendChild(row);
     }
 }
 
 
-// Maternal Health Assistant
-function updateAssistant(risk, inputData) {
+// 11. MATERNAL HEALTH ASSISTANT
 
-    const summary = document.getElementById("assistantSummary");
-    const actions = document.getElementById("assistantActions");
+function updateAssistant(risk, inputData) {
 
     let message = "";
     let recommendations = [];
@@ -302,10 +412,10 @@ function updateAssistant(risk, inputData) {
     const bpWarning = systolicWarning || diastolicWarning;
 
 
-    // First show the ML prediction
     if (risk.includes("high")) {
 
-        message = "The machine learning model classified this assessment as HIGH RISK.";
+        message =
+            "The machine learning model classified this assessment as HIGH RISK.";
 
         recommendations = [
             "Arrange prompt assessment by a qualified healthcare professional.",
@@ -316,7 +426,8 @@ function updateAssistant(risk, inputData) {
 
     } else if (risk.includes("mid")) {
 
-        message = "The machine learning model classified this assessment as MID RISK.";
+        message =
+            "The machine learning model classified this assessment as MID RISK.";
 
         recommendations = [
             "Arrange a clinical review of the readings.",
@@ -327,7 +438,8 @@ function updateAssistant(risk, inputData) {
 
     } else {
 
-        message = "The machine learning model classified this assessment as LOW RISK.";
+        message =
+            "The machine learning model classified this assessment as LOW RISK.";
 
         recommendations = [
             "Continue routine antenatal check-ups.",
@@ -338,14 +450,15 @@ function updateAssistant(risk, inputData) {
     }
 
 
-    // Independently check blood pressure
+    // Independent blood pressure screening check.
+
     if (bpWarning) {
 
         message +=
             " A separate blood pressure screening flag has also been detected.";
 
         recommendations.unshift(
-            "BLOOD PRESSURE WARNING: The entered reading meets or exceeds 140/90 mmHg."
+            "BLOOD PRESSURE WARNING: The entered reading meets or exceeds the 140/90 mmHg threshold."
         );
 
         recommendations.unshift(
@@ -354,226 +467,113 @@ function updateAssistant(risk, inputData) {
     }
 
 
-    summary.textContent = message;
+    assistantSummary.textContent = message;
 
-    actions.innerHTML = "";
+    assistantActions.innerHTML = "";
 
     recommendations.forEach(function (item) {
 
         const li = document.createElement("li");
         li.textContent = item;
 
-        actions.appendChild(li);
+        assistantActions.appendChild(li);
     });
 }
 
 
-// Format risk label
-function formatRisk(value) {
+// 12. DASHBOARD STATISTICS
 
-    return String(value).replace(/\b\w/g, function (letter) {
-        return letter.toUpperCase();
-    });
+function updateDashboardStats() {
+
+    const totalAssessments = assessmentHistory.length;
+
+    const lowCount = assessmentHistory.filter(
+        item => String(item.risk).toLowerCase().includes("low")
+    ).length;
+
+    const midCount = assessmentHistory.filter(
+        item => String(item.risk).toLowerCase().includes("mid")
+    ).length;
+
+    const highCount = assessmentHistory.filter(
+        item => String(item.risk).toLowerCase().includes("high")
+    ).length;
+
+    document.getElementById("totalAssessments").textContent =
+        totalAssessments;
+
+    document.getElementById("lowCount").textContent =
+        lowCount;
+
+    document.getElementById("midCount").textContent =
+        midCount;
+
+    document.getElementById("highCount").textContent =
+        highCount;
 }
 
 
-// New assessment button
-const newAssessmentBtn = document.getElementById("newAssessmentBtn");
-
-if (newAssessmentBtn) {
-
-    newAssessmentBtn.addEventListener("click", function () {
-
-        predictionForm.reset();
-        resultSection.hidden = true;
-
-        predictionForm.scrollIntoView({
-            behavior: "smooth"
-        });
-    });
-}
-
-
-
-// Maternal Danger Signs and Emergency Escalation
-
-
-const checkDangerSignsBtn = document.getElementById("checkDangerSignsBtn");
-const dangerSignsResult = document.getElementById("dangerSignsResult");
-
-if (checkDangerSignsBtn && dangerSignsResult) {
-    checkDangerSignsBtn.addEventListener("click", function () {
-
-        const selectedSymptoms = document.querySelectorAll(
-            ".danger-symptom:checked"
-        );
-
-        dangerSignsResult.hidden = false;
-
-        if (!latestPredictionData) {
-            dangerSignsResult.className = "emergency";
-            dangerSignsResult.innerHTML = `
-                <h3>ML Prediction Not Available</h3>
-                <p>Please complete a maternal health assessment first.
-                Enter the vital measurements and click Predict Risk
-                to get the ML model's prediction.</p>
-                <p>Do not delay medical care if a danger sign is present.</p>
-            `;
-            return;
-        }
-
-        const risk = latestPredictionData.risk;
-        const probabilities = latestPredictionData.probabilities;
-
-        const symptoms = Array.from(selectedSymptoms).map(
-            checkbox => checkbox.value
-        );
-
-        const probabilityHTML = Object.entries(probabilities)
-            .map(([label, value]) => `
-                <p><strong>${label}:</strong> ${Number(value).toFixed(1)}%</p>
-            `)
-            .join("");
-
-        if (symptoms.length > 0) {
-
-            dangerSignsResult.className = "emergency";
-
-            dangerSignsResult.innerHTML = `
-                <h3>⚠️ Danger Signs Detected – Urgent Attention</h3>
-
-                <p><strong>Selected warning signs:</strong></p>
-                <ul>
-                    ${symptoms.map(symptom => `<li>${symptom}</li>`).join("")}
-                </ul>
-
-                <hr>
-
-                <h3>ML Model Prediction</h3>
-                <h2>${risk}</h2>
-
-                <p>The machine learning model predicts
-                <strong>${risk}</strong> based on the entered
-                maternal physiological measurements.</p>
-
-                <h3>Prediction Probabilities</h3>
-                ${probabilityHTML}
-
-                <hr>
-
-                <h3>System Interpretation</h3>
-                <p>The selected symptoms are additional warning signs.
-                They are not inputs to the current ML model and do not
-                change its prediction.</p>
-
-                <h3>Recommended Action</h3>
-                <p>Arrange immediate medical assessment and urgent
-                referral according to local clinical protocols.
-                Do not wait for another ML prediction.</p>
-            `;
-
-        } else {
-
-            dangerSignsResult.className = "clear";
-
-            dangerSignsResult.innerHTML = `
-                <h3>No Danger Signs Selected</h3>
-
-                <h3>Latest ML Model Prediction</h3>
-                <h2>${risk}</h2>
-
-                <p>The model predicts ${risk} based on the entered
-                physiological measurements.</p>
-
-                <h3>Prediction Probabilities</h3>
-                ${probabilityHTML}
-
-                <p>No symptoms were selected. This does not mean
-                the pregnancy is medically safe. Continue routine
-                antenatal care and seek medical help if warning
-                signs develop.</p>
-            `;
-        }
-    });
-}
-
-
+// 13. SAVE ASSESSMENT HISTORY
 
 function addAssessmentToHistory(inputData, risk) {
 
     const assessment = {
+
         number: assessmentHistory.length + 1,
+
         date: new Date().toLocaleString(),
+
         age: inputData.Age,
-        bloodPressure: `${inputData.SystolicBP}/${inputData.DiastolicBP}`,
+
+        bloodPressure:
+            inputData.SystolicBP + "/" + inputData.DiastolicBP,
+
         risk: risk
     };
 
-    // Save assessment in memory
     assessmentHistory.push(assessment);
 
-    // Save assessment permanently in this browser
-    localStorage.setItem(
-        "assessmentHistory",
-        JSON.stringify(assessmentHistory)
-    );
+    try {
 
-    // Update dashboard counts
+        localStorage.setItem(
+            "assessmentHistory",
+            JSON.stringify(assessmentHistory)
+        );
+
+    } catch (error) {
+
+        console.error("Could not save assessment history:", error);
+    }
+
     updateDashboardStats();
-
-    // Update history table
     displayAssessmentHistory();
 }
 
 
-// Update dashboard statistics
-function updateDashboardStats() {
+// 14. DISPLAY ASSESSMENT HISTORY
 
-    totalAssessments = assessmentHistory.length;
-
-    lowCount = assessmentHistory.filter(
-        item => item.risk.toLowerCase().includes("low")
-    ).length;
-
-    midCount = assessmentHistory.filter(
-        item => item.risk.toLowerCase().includes("mid")
-    ).length;
-
-    highCount = assessmentHistory.filter(
-        item => item.risk.toLowerCase().includes("high")
-    ).length;
-
-    document.getElementById("totalAssessments").textContent = totalAssessments;
-    document.getElementById("lowCount").textContent = lowCount;
-    document.getElementById("midCount").textContent = midCount;
-    document.getElementById("highCount").textContent = highCount;
-}
-
-
-// Display saved assessment history
 function displayAssessmentHistory() {
 
-    const historyTableBody = document.getElementById("historyTableBody");
+    const historyTableBody =
+        document.getElementById("historyTableBody");
 
     if (!historyTableBody) return;
 
     historyTableBody.innerHTML = "";
 
     if (assessmentHistory.length === 0) {
+
         historyTableBody.innerHTML =
             '<tr><td colspan="5">No assessments yet.</td></tr>';
+
         return;
     }
 
-    assessmentHistory.slice().reverse().forEach(item => {
+    assessmentHistory.slice().reverse().forEach(function (item) {
 
         const row = document.createElement("tr");
 
-        const riskClass = item.risk.toLowerCase().includes("high")
-            ? "high"
-            : item.risk.toLowerCase().includes("mid")
-                ? "mid"
-                : "low";
+        const riskClass = getRiskCategory(item.risk);
 
         const values = [
             item.number,
@@ -582,16 +582,19 @@ function displayAssessmentHistory() {
             item.bloodPressure
         ];
 
-        values.forEach(value => {
+        values.forEach(function (value) {
+
             const cell = document.createElement("td");
             cell.textContent = value;
+
             row.appendChild(cell);
         });
 
         const riskCell = document.createElement("td");
+
         const riskLabel = document.createElement("span");
 
-        riskLabel.className = `history-risk ${riskClass}`;
+        riskLabel.className = "history-risk " + riskClass;
         riskLabel.textContent = item.risk;
 
         riskCell.appendChild(riskLabel);
@@ -601,7 +604,159 @@ function displayAssessmentHistory() {
     });
 }
 
-// Restore saved dashboard and history when page loads
+
+// 15. NEW ASSESSMENT BUTTON
+
+const newAssessmentBtn =
+    document.getElementById("newAssessmentBtn");
+
+if (newAssessmentBtn) {
+
+    newAssessmentBtn.addEventListener("click", function () {
+
+        predictionForm.reset();
+
+        latestPredictionData = null;
+
+        resultSection.hidden = true;
+        resultSection.style.display = "none";
+
+        predictionForm.scrollIntoView({
+            behavior: "smooth",
+            block: "center"
+        });
+    });
+}
+
+
+// 16. MATERNAL DANGER SIGNS
+
+const checkDangerSignsBtn =
+    document.getElementById("checkDangerSignsBtn");
+
+const dangerSignsResult =
+    document.getElementById("dangerSignsResult");
+
+
+if (checkDangerSignsBtn && dangerSignsResult) {
+
+    checkDangerSignsBtn.addEventListener("click", function () {
+
+        const selectedSymptoms = document.querySelectorAll(
+            ".danger-symptom:checked"
+        );
+
+        const symptoms = Array.from(selectedSymptoms).map(
+            checkbox => checkbox.value
+        );
+
+        dangerSignsResult.hidden = false;
+
+        if (symptoms.length > 0) {
+
+            dangerSignsResult.className = "emergency";
+
+            const heading = document.createElement("h3");
+            heading.textContent =
+                "Danger Signs Detected – Urgent Attention";
+
+            const description = document.createElement("p");
+            description.textContent =
+                "The following warning signs were selected:";
+
+            const list = document.createElement("ul");
+
+            symptoms.forEach(function (symptom) {
+
+                const item = document.createElement("li");
+                item.textContent = symptom;
+
+                list.appendChild(item);
+            });
+
+            const action = document.createElement("p");
+
+            action.textContent =
+                "Arrange immediate medical assessment and urgent referral according to local clinical protocols. Do not wait for an ML prediction.";
+
+            dangerSignsResult.innerHTML = "";
+
+            dangerSignsResult.appendChild(heading);
+            dangerSignsResult.appendChild(description);
+            dangerSignsResult.appendChild(list);
+            dangerSignsResult.appendChild(action);
+
+            return;
+        }
+
+        dangerSignsResult.className = "clear";
+
+        dangerSignsResult.textContent =
+            "No danger signs were selected. This does not mean the pregnancy is medically safe. Continue appropriate antenatal care and seek medical help if warning signs develop.";
+    });
+}
+
+
+// 17. RESTORE DASHBOARD AND HISTORY ON PAGE LOAD
+
 updateDashboardStats();
 displayAssessmentHistory();
 
+
+// 18. SIDEBAR ACTIVE NAVIGATION
+
+const navLinks = document.querySelectorAll(".nav-link");
+
+const pageSections = document.querySelectorAll(
+    "#dashboard, #assessment, #history, #assistant"
+);
+
+
+// Highlight the clicked navigation link.
+
+navLinks.forEach(function (link) {
+
+    link.addEventListener("click", function () {
+
+        navLinks.forEach(function (navLink) {
+            navLink.classList.remove("active");
+        });
+
+        this.classList.add("active");
+    });
+});
+
+
+// Update active link while scrolling.
+
+function updateActiveNavigation() {
+
+    let currentSection = "dashboard";
+
+    pageSections.forEach(function (section) {
+
+        const sectionTop = section.getBoundingClientRect().top;
+
+        if (sectionTop <= 160) {
+            currentSection = section.id;
+        }
+    });
+
+    navLinks.forEach(function (link) {
+
+        link.classList.remove("active");
+
+        if (link.getAttribute("href") === "#" + currentSection) {
+            link.classList.add("active");
+        }
+    });
+}
+
+window.addEventListener("scroll", updateActiveNavigation);
+
+updateActiveNavigation();
+
+
+// ==========================================
+// END OF SCRIPT
+// ==========================================
